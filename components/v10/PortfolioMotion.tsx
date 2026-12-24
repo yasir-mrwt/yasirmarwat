@@ -4,24 +4,26 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { startPortfolioMotion } from "./reference-motion";
 
+// Per-document memory survives client navigation; a full load gets a new module.
+let openingCompleted = false;
+
 export function PortfolioMotion() {
   const loaderRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const loader = loaderRef.current;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!loader || reduced.matches) return;
-    try {
-      if (sessionStorage.getItem("ym-final-open")) return;
-    } catch {}
+    if (!loader || openingCompleted) return;
+    if (reduced.matches) {
+      openingCompleted = true;
+      return;
+    }
     loader.hidden = false;
     loader.classList.add("run");
     document.querySelector(".hero .wrap")?.classList.add("enter");
     const finish = () => {
       loader.hidden = true;
       loader.classList.remove("run");
-      try {
-        sessionStorage.setItem("ym-final-open", "1");
-      } catch {}
+      openingCompleted = true;
     };
     const timer = window.setTimeout(finish, 1920);
     const onEnd = (event: AnimationEvent) => {

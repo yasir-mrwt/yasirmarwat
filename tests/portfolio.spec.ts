@@ -1,37 +1,68 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createBrevoEmailPayload } from "../lib/server/email-payload";
 
-// Opening timing has dedicated coverage in motion.spec.ts; interaction tests
-// begin at the settled surface rather than scrolling beneath the curtain.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem("ym-final-open", "1"));
-});
-
 async function showContactAction(page: Page) {
-  await page.evaluate(() => {
-    const scenes = Array.from(document.querySelectorAll<HTMLElement>(".scene"));
-    let top = 0;
-    for (const scene of scenes) {
-      if (scene.id === "contact") {
-        window.scrollTo({
-          top: top + scene.offsetHeight - window.innerHeight,
-          behavior: "instant",
+  await expect(page.locator(".contact-form")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
+  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => {
+        const scenes = Array.from(
+          document.querySelectorAll<HTMLElement>(".scene"),
+        );
+        let top = 0;
+        for (const scene of scenes) {
+          if (scene.id === "contact") {
+            window.scrollTo({
+              top: top + scene.offsetHeight - window.innerHeight,
+              behavior: "instant",
+            });
+            break;
+          }
+          const stage = scene.parentElement!;
+          top += stage.classList.contains("scroll-stage")
+            ? stage.offsetHeight -
+              (parseFloat(stage.style.getPropertyValue("--overlap-room")) || 0)
+            : scene.offsetHeight;
+        }
+      });
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      return page
+        .locator('.contact-form button[type="submit"]')
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
+            ),
+          );
         });
-        break;
-      }
-      const stage = scene.parentElement!;
-      top += stage.classList.contains("scroll-stage")
-        ? stage.offsetHeight -
-          (parseFloat(stage.style.getPropertyValue("--overlap-room")) || 0)
-        : scene.offsetHeight;
-    }
-  });
+    })
+    .toBe(true);
+}
+
+async function sendMessage(page: Page) {
+  const button = page.getByRole("button", { name: /send message/i });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0))
+    await button.tap();
+  else await button.click();
 }
 
 test("homepage presents the personal portfolio in recruiter order", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(
     page.getByRole("heading", { level: 1, name: /Building.*with purpose/ }),
   ).toBeVisible();
@@ -62,6 +93,7 @@ test("homepage presents the personal portfolio in recruiter order", async ({
 
 test("navigation follows the page sequence", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   if (page.viewportSize()!.width > 1024) {
     const navigation = page.getByRole("navigation", {
       name: "Main navigation",
@@ -84,6 +116,7 @@ test("navigation follows the page sequence", async ({ page }) => {
 test("mobile menu closes with Escape and restores focus", async ({ page }) => {
   test.skip(page.viewportSize()!.width > 1024, "Mobile-only behavior");
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const trigger = page.getByRole("button", { name: /menu/i });
   const mobileMenu = page.locator("#mobile-navigation");
   await trigger.click();
@@ -97,6 +130,7 @@ test("experience uses the verified companies and junior-level scope", async ({
   page,
 }) => {
   await page.goto("/#experience");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const experience = page.locator("#experience");
   await expect(experience.getByText("Arch Technologies")).toBeVisible();
   await expect(experience.getByText("Testsolz")).toBeVisible();
@@ -115,6 +149,7 @@ test("selected work presents five real products with responsive art direction", 
   page,
 }) => {
   await page.goto("/#work");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator("#work")).not.toContainText(
     "Each case study will show the problem",
   );
@@ -168,6 +203,7 @@ test("tablet and mobile projects use the approved vertical stack", async ({
     "The vertical stack is responsive-only",
   );
   await page.goto("/#work");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const position = await page
     .locator(".project-card")
     .first()
@@ -183,6 +219,7 @@ test("recruiter fast view is polished and keyboard dismissible", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const trigger = page.getByRole("button", { name: "Recruiter overview ↗" });
   await trigger.click();
   const dialog = page.getByRole("dialog");
@@ -233,6 +270,7 @@ test("resume PDF and verified social actions resolve", async ({
   request,
 }) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(
     page.getByRole("link", { name: /GitHub/ }).first(),
   ).toHaveAttribute("href", "https://github.com/yasir-mrwt");
@@ -264,12 +302,13 @@ test("contact form validates and preserves values when Brevo rejects delivery", 
     }),
   );
   await page.goto("/#contact");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator(".contact-form")).toHaveAttribute(
     "data-ready",
     "true",
   );
   await showContactAction(page);
-  await page.getByRole("button", { name: /send message/i }).click();
+  await sendMessage(page);
   await expect(page.getByText("Enter at least 2 characters.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address.")).toBeVisible();
   await page.getByLabel("Name").fill("Test Sender");
@@ -278,7 +317,7 @@ test("contact form validates and preserves values when Brevo rejects delivery", 
     .getByLabel("Message")
     .fill("This is a valid test message for the portfolio contact form.");
   await showContactAction(page);
-  await page.getByRole("button", { name: /send message/i }).click();
+  await sendMessage(page);
   await expect(page.getByText(/message could not be delivered/i)).toBeVisible();
   await expect(page.getByLabel("Message")).toHaveValue(
     "This is a valid test message for the portfolio contact form.",
@@ -297,6 +336,7 @@ test("contact form shows success only after a successful server response", async
     }),
   );
   await page.goto("/#contact");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator(".contact-form")).toHaveAttribute(
     "data-ready",
     "true",
@@ -307,7 +347,7 @@ test("contact form shows success only after a successful server response", async
     .getByLabel("Message")
     .fill("This request receives a controlled successful response.");
   await showContactAction(page);
-  await page.getByRole("button", { name: /send message/i }).click();
+  await sendMessage(page);
   await expect(page.getByText("Message sent.", { exact: true })).toBeVisible();
   await expect(page.locator(".contact-form")).toHaveAttribute(
     "data-status",
@@ -377,6 +417,7 @@ test("identity metadata and crawler endpoints are available", async ({
   request,
 }) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     "https://www.yasirmarwat.site/",
@@ -434,6 +475,7 @@ test("identity metadata and crawler endpoints are available", async ({
 test("reduced motion preserves the complete story", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(
     page.getByRole("heading", { name: /Selected projects/ }),
   ).toBeVisible();
@@ -449,6 +491,7 @@ test("capabilities are grouped and keyboard or touch interactive", async ({
   page,
 }) => {
   await page.goto("/#expertise");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator(".contact-form")).toHaveAttribute(
     "data-ready",
     "true",
@@ -469,6 +512,7 @@ test("about uses the supplied portrait and verified profile copy", async ({
   page,
 }) => {
   await page.goto("/#about");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const about = page.locator("#about");
   await expect(about.getByAltText("Portrait of Yasir Marwat")).toBeVisible();
   await expect(about).toContainText("full-stack developer based in Peshawar");
@@ -486,6 +530,7 @@ test("smooth scrolling is declared and the browser console stays clean", async (
   });
   page.on("pageerror", (error) => issues.push(error.message));
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator("html")).toHaveAttribute(
     "data-scroll-behavior",
     "smooth",
@@ -501,6 +546,7 @@ test("smooth scrolling is declared and the browser console stays clean", async (
 
 test("page has no obvious horizontal overflow", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   const overflow = await page.evaluate(
     () =>
       document.documentElement.scrollWidth -

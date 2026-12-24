@@ -30,7 +30,10 @@ export function ContactSection() {
               target="_blank"
               rel="noreferrer"
             >
-              LinkedIn ↗
+              LinkedIn{" "}
+              <span className="mobile-cta-arrow" aria-hidden="true">
+                ↗
+              </span>
             </a>
           </div>
           <ContactForm />

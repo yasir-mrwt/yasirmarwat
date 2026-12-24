@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("opening runs once, rolling headline and comet remain live", async ({
-  page,
-}) => {
+test("opening, rolling headline and comet remain live", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

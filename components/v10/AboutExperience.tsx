@@ -51,7 +51,10 @@ export function AboutSection() {
                 target="_blank"
                 rel="noreferrer"
               >
-                LinkedIn ↗
+                LinkedIn{" "}
+                <span className="mobile-cta-arrow" aria-hidden="true">
+                  ↗
+                </span>
               </a>
             </div>
           </div>

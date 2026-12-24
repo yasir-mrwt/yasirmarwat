@@ -23,6 +23,14 @@ export default defineConfig({
     },
   },
   projects: [
+    ...(process.env.PORTFOLIO_WEBKIT === "1"
+      ? [
+          {
+            name: "mobile-webkit",
+            use: { ...devices["iPhone 13"], browserName: "webkit" as const },
+          },
+        ]
+      : []),
     {
       name: "mobile-320",
       use: {

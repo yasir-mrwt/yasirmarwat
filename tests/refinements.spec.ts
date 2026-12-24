@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem("ym-final-open", "1"));
   await page.goto("/");
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await expect(page.locator(".intro-stage")).toHaveAttribute(
     "data-hold",
     /true|false/,

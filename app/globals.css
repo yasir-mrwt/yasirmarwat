@@ -4539,7 +4539,12 @@ body.menu-open {
   overflow: visible;
 }
 .site-footer .letter {
-  touch-action: pan-y;
+  touch-action: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-footer .letter {
+    touch-action: pan-y;
+  }
 }
 @media (max-width: 700px) {
   .loader .sweep {
@@ -4550,7 +4555,7 @@ body.menu-open {
   }
   @keyframes ymSweepMobile {
     to {
-      transform: translateY(-145svh);
+      transform: translate3d(0, -104%, 0);
     }
   }
   .contact .contact-form {
@@ -4801,5 +4806,109 @@ body.menu-open {
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
     height: auto !important;
+  }
+}
+
+@media (max-width: 700px) {
+  :root {
+    --mobile-button-height: 44px;
+    --mobile-button-font: 11px;
+    --mobile-button-arrow: 24px;
+    --mobile-button-gap: 8px;
+  }
+  body .pill,
+  body .site-footer .footer-intro .pill,
+  body .contact .form-footer .pill {
+    min-height: var(--mobile-button-height);
+    min-width: 0;
+    padding: 8px 6px 8px 14px;
+    gap: var(--mobile-button-gap);
+    font-size: var(--mobile-button-font);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(
+        var(--mobile-button-surface, var(--ink)),
+        var(--mobile-button-surface, var(--ink))
+      )
+      center / 100% 32px no-repeat;
+    color: var(--mobile-button-ink, var(--paper));
+  }
+  body .pill--light {
+    --mobile-button-surface: var(--paper);
+    --mobile-button-ink: var(--ink);
+  }
+  body .pill .arrow,
+  body .site-footer .footer-intro .pill .arrow,
+  body .contact .form-footer .arrow {
+    width: var(--mobile-button-arrow);
+    height: var(--mobile-button-arrow);
+    font-size: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--ink);
+  }
+  body .pill::before,
+  body .site-footer .footer-intro .pill::before,
+  body .contact .form-footer .pill::before {
+    width: var(--mobile-button-arrow);
+    height: var(--mobile-button-arrow);
+    top: 10px;
+    right: 6px;
+  }
+  .about-links > .text-link,
+  .contact-intro > .text-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--mobile-button-height);
+    padding: 8px 6px 8px 14px;
+    gap: var(--mobile-button-gap);
+    border: 0;
+    border-radius: 999px;
+    font-size: var(--mobile-button-font);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--paper);
+    background: linear-gradient(var(--ink), var(--ink)) center / 100% 32px
+      no-repeat;
+  }
+  .mobile-cta-arrow {
+    display: grid;
+    place-items: center;
+    width: var(--mobile-button-arrow);
+    height: var(--mobile-button-arrow);
+    border-radius: 50%;
+    font-size: 14px;
+    background: var(--accent);
+    color: var(--ink);
+  }
+  .hero-actions .plain-link {
+    min-height: var(--mobile-button-height);
+    font-size: var(--mobile-button-font);
+    padding: 8px 12px;
+  }
+  .site-footer .footer-intro .pill {
+    display: flex;
+    width: max-content;
+    margin-inline: auto;
+  }
+  .capability-row .circle-arrow {
+    grid-row: 1/3;
+    grid-column: 4;
+    align-self: center;
+    justify-self: center;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+  .capability-row .circle-arrow::before {
+    font-size: 18px;
+  }
+  .capability-row .capability-detail {
+    grid-column: 2/4;
   }
 }

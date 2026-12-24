@@ -635,6 +635,7 @@ export function startPortfolioMotion() {
         right: Math.min(limit, innerWidth - 12 - (rect.right - b.x)),
       };
       b.drag = {
+        pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         ox: b.x,
@@ -663,18 +664,23 @@ export function startPortfolioMotion() {
     });
     function release() {
       if (!b.drag) return;
+      const pointerId = b.drag.pointerId;
       b.drag = null;
+      if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
       b.vx *= 0.25;
       b.vy *= 0.25;
       startPhysics();
     }
     on(el, "pointerup", release);
     on(el, "pointercancel", release);
+    on(el, "lostpointercapture", release);
   });
   function resetWordmark() {
     cancelAnimationFrame(physicsRAF);
     physicsRAF = 0;
     bodies.forEach((b) => {
+      if (b.drag && b.el.hasPointerCapture(b.drag.pointerId))
+        b.el.releasePointerCapture(b.drag.pointerId);
       b.x = b.y = b.r = b.vx = b.vy = 0;
       b.drag = null;
       b.el.style.transition = reduced
@@ -693,7 +699,12 @@ export function startPortfolioMotion() {
   footerObserver.observe(foot);
   $$(".pill").forEach((a) => {
     on(a, "pointermove", (e) => {
-      if (reduced || e.pointerType === "touch") return;
+      if (
+        reduced ||
+        e.pointerType === "touch" ||
+        !matchMedia("(hover: hover) and (pointer: fine)").matches
+      )
+        return;
       const r = a.getBoundingClientRect();
       a.style.transform = `translate(${((e.clientX - r.left - r.width / 2) / r.width) * 7}px,${((e.clientY - r.top - r.height / 2) / r.height) * 4}px)`;
     });

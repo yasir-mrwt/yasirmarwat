@@ -1,8 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("opening visibly animates once per session and honors reduced motion", async ({
+test("opening plays on refresh, ignores stale storage and honors reduced motion", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem("ym-final-open", "1");
+    } catch {}
+  });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const loader = page.locator(".loader");
   await expect(loader).toBeVisible();
@@ -12,12 +17,23 @@ test("opening visibly animates once per session and honors reduced motion", asyn
     page.viewportSize()!.width <= 700 ? "ymSweepMobile" : "ymSweep",
   );
   await expect(loader).toBeHidden({ timeout: 4000 });
-  expect(
-    await page.evaluate(() => sessionStorage.getItem("ym-final-open")),
-  ).toBe("1");
-  await page.reload();
+  await page
+    .locator('.nav-actions a[href="#contact"]')
+    .evaluate((link: HTMLAnchorElement) => link.click());
   await expect(loader).toBeHidden();
-  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(loader).toBeVisible();
+  await expect(loader).toBeHidden({ timeout: 4000 });
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "sessionStorage", {
+      get() {
+        throw new DOMException("Storage unavailable", "SecurityError");
+      },
+    }),
+  );
+  await page.reload();
+  await expect(loader).toBeVisible();
+  await expect(loader).toBeHidden({ timeout: 4000 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   await expect(loader).toBeHidden();
@@ -25,9 +41,14 @@ test("opening visibly animates once per session and honors reduced motion", asyn
 
 test("released footer letters settle, remain displaced and reset", async ({
   page,
+  browserName,
 }, testInfo) => {
-  await page.addInitScript(() => sessionStorage.setItem("ym-final-open", "1"));
   await page.goto("/");
+  await expect(page.locator(".contact-form")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   await page.evaluate(() =>
     scrollTo({
       top: document.documentElement.scrollHeight,
@@ -39,7 +60,10 @@ test("released footer letters settle, remain displaced and reset", async ({
   const box = (await letter.boundingBox())!;
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
-  if (testInfo.project.name.startsWith("mobile")) {
+  if (
+    testInfo.project.name.startsWith("mobile") &&
+    browserName === "chromium"
+  ) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
@@ -68,7 +92,7 @@ test("released footer letters settle, remain displaced and reset", async ({
     "overflow",
     "visible",
   );
-  await expect(letter).toHaveCSS("touch-action", "pan-y");
+  await expect(letter).toHaveCSS("touch-action", "none");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - innerWidth,
@@ -83,8 +107,12 @@ test("released footer letters settle, remain displaced and reset", async ({
 test("contact form keeps readable compact mobile controls", async ({
   page,
 }) => {
-  await page.addInitScript(() => sessionStorage.setItem("ym-final-open", "1"));
   await page.goto("/");
+  await expect(page.locator(".contact-form")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
   if (page.viewportSize()!.width <= 700) {
     await expect(page.locator(".contact-form")).toHaveCSS("padding", "16px");
     await expect(page.locator("#contact-message")).toHaveCSS("height", "92px");
