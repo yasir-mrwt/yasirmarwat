@@ -1,16 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const testPort = process.env.PORTFOLIO_TEST_PORT ?? "3000";
+const testUrl = `http://127.0.0.1:${testPort}`;
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   reporter: "html",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: testUrl,
     trace: "on-first-retry",
   },
   webServer: {
-    command: "npm run start -- --hostname 127.0.0.1",
-    url: "http://127.0.0.1:3000",
+    command: `npm run start -- --hostname 127.0.0.1 --port ${testPort}`,
+    url: testUrl,
     reuseExistingServer: false,
     env: {
       BREVO_API_KEY: "",
@@ -20,6 +23,14 @@ export default defineConfig({
     },
   },
   projects: [
+    ...(process.env.PORTFOLIO_WEBKIT === "1"
+      ? [
+          {
+            name: "mobile-webkit",
+            use: { ...devices["iPhone 13"], browserName: "webkit" as const },
+          },
+        ]
+      : []),
     {
       name: "mobile-320",
       use: {

@@ -1,10 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
+import localFont from "next/font/local";
 import { JsonLdSchema } from "@/components/seo/JsonLdSchema";
 import { profileData } from "@/data/profile";
 import { SITE_HOME_URL, SITE_URL } from "@/data/site";
 import "./globals.css";
+
+const manrope = localFont({
+  src: "../public/fonts/manrope-variable.ttf",
+  variable: "--font-manrope",
+  weight: "200 800",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -59,7 +66,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   colorScheme: "dark",
-  themeColor: "#0A0C0F",
+  themeColor: "#101512",
 };
 
 export default function RootLayout({
@@ -69,7 +76,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      className={`${manrope.variable} ${GeistMono.variable}`}
     >
       <head>
         <link rel="canonical" href={SITE_HOME_URL} />
