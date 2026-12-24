@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
 import { FormEvent, useState, useSyncExternalStore } from "react";
-import { SuccessSignal } from "@/components/ui/SuccessSignal";
 import { contactSchema } from "@/lib/contact";
+import { SuccessSignal } from "@/components/ui/SuccessSignal";
 
 type Field = "name" | "email" | "message";
 type Values = Record<Field, string>;
@@ -32,6 +31,7 @@ export function ContactForm() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const website = String(form.get("website") ?? "");
+    const topic = String(form.get("topic") ?? "");
     const parsed = contactSchema.safeParse({ ...values, website });
     if (!parsed.success) {
       const fields = parsed.error.flatten().fieldErrors;
@@ -51,7 +51,13 @@ export function ContactForm() {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          message:
+            topic && parsed.data.message.length + topic.length + 4 <= 2000
+              ? `[${topic}]\n${parsed.data.message}`
+              : parsed.data.message,
+        }),
       });
       const result = (await response.json()) as {
         message?: string;
@@ -83,38 +89,23 @@ export function ContactForm() {
   }
 
   return (
-    <div className="contact-workspace">
-      <div className="contact-visual" data-status={status} aria-live="polite">
-        {status === "success" ? (
-          <div className="contact-success">
-            <SuccessSignal />
-            <div>
-              <strong>Message sent.</strong>
-              <p>Thanks — I’ll get back to you soon.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="contact-idle" aria-hidden="true">
-            <span className="contact-idle-node contact-idle-node--one" />
-            <span className="contact-idle-node contact-idle-node--two" />
-            <span className="contact-idle-node contact-idle-node--three" />
-            <svg viewBox="0 0 480 150" role="presentation">
-              <path d="M20 76 C100 76 100 28 180 28 S260 124 340 124 S400 76 460 76" />
-            </svg>
-            <span className="mono-label">
-              {status === "pending"
-                ? "DELIVERING YOUR MESSAGE"
-                : "A CLEAR NOTE / A REAL RESPONSE"}
-            </span>
-          </div>
-        )}
-      </div>
-      <form
-        className="contact-form"
-        data-ready={hydrated}
-        onSubmit={submit}
-        noValidate
-      >
+    <form
+      className="contact-form"
+      data-ready={hydrated}
+      data-status={status}
+      onSubmit={submit}
+      noValidate
+    >
+      {status === "success" ? <SuccessSignal /> : null}
+      <h3>
+        {status === "success" ? "Message sent." : "Tell me about your project."}
+      </h3>
+      <p className="form-hint">
+        {status === "success"
+          ? "Thanks — I’ll get back to you soon."
+          : "A few details are enough to get started."}
+      </p>
+      <div className="form-fields">
         <div className="form-row">
           <div className="field">
             <label htmlFor="contact-name">Name</label>
@@ -154,7 +145,18 @@ export function ContactForm() {
             ) : null}
           </div>
         </div>
-        <div className="field">
+        <div className="field field--full">
+          <label htmlFor="contact-topic">I&apos;m interested in</label>
+          <select id="contact-topic" name="topic">
+            <option>Full-stack development</option>
+            <option>Backend &amp; APIs</option>
+            <option>Frontend development</option>
+            <option>Bug fixing &amp; deployment</option>
+            <option>Career opportunity</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div className="field field--full">
           <label htmlFor="contact-message">Message</label>
           <textarea
             id="contact-message"
@@ -181,27 +183,23 @@ export function ContactForm() {
             autoComplete="off"
           />
         </div>
-        <div className="form-footer">
-          <button
-            className="button button--primary"
-            type="submit"
-            disabled={status === "pending"}
-          >
-            {status === "pending" ? "Sending…" : "Send message"}{" "}
-            <ArrowUpRight size={16} />
-          </button>
-          <div
-            className={`form-status form-status--${status}`}
-            aria-live="polite"
-          >
-            {message ? (
-              <p>{message}</p>
-            ) : (
-              <p>Messages are validated before delivery.</p>
-            )}
-          </div>
+      </div>
+      <div className="form-footer">
+        <button className="pill" type="submit" disabled={status === "pending"}>
+          {status === "pending" ? "Sending…" : "Send message"}{" "}
+          <span className="arrow">↗</span>
+        </button>
+        <div
+          className={`form-status form-status--${status}`}
+          aria-live="polite"
+        >
+          {message ? (
+            <p>{message}</p>
+          ) : (
+            <p>I&apos;ll reply as soon as I can.</p>
+          )}
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

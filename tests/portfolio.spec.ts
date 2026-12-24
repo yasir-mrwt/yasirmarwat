@@ -1,89 +1,95 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { createBrevoEmailPayload } from "../lib/server/email-payload";
+
+// Opening timing has dedicated coverage in motion.spec.ts; interaction tests
+// begin at the settled surface rather than scrolling beneath the curtain.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("ym-final-open", "1"));
+});
+
+async function showContactAction(page: Page) {
+  await page.evaluate(() => {
+    const scenes = Array.from(document.querySelectorAll<HTMLElement>(".scene"));
+    let top = 0;
+    for (const scene of scenes) {
+      if (scene.id === "contact") {
+        window.scrollTo({
+          top: top + scene.offsetHeight - window.innerHeight,
+          behavior: "instant",
+        });
+        break;
+      }
+      const stage = scene.parentElement!;
+      top += stage.classList.contains("scroll-stage")
+        ? stage.offsetHeight -
+          (parseFloat(stage.style.getPropertyValue("--overlap-room")) || 0)
+        : scene.offsetHeight;
+    }
+  });
+}
 
 test("homepage presents the personal portfolio in recruiter order", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: /Full-Stack Engineer/ }),
+    page.getByRole("heading", { level: 1, name: /Building.*with purpose/ }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Yasir Marwat", { exact: true }).first(),
-  ).toBeVisible();
-  const semanticAlias = page.locator("#hero-title .sr-only");
-  await expect(semanticAlias).toHaveText("(Muhammad Yasir)");
-  await expect(semanticAlias).toHaveCSS("position", "absolute");
-  await expect(semanticAlias).toHaveCSS("width", "1px");
-  await expect(semanticAlias).toHaveCSS("height", "1px");
+  await expect(page.locator(".hero-name")).toHaveText("Yasir Marwat");
+  await expect(page.locator(".hero-identity")).toContainText(
+    "Full-stack engineer · Backend-leaning",
+  );
   await expect(page.locator("body")).not.toContainText(
     /professionally known|also known as/i,
   );
   const order = await page
-    .locator("main > section")
+    .locator("main section.scene")
     .evaluateAll((sections) => sections.map((section) => section.id));
   expect(order).toEqual([
     "home",
+    "intro",
+    "principles",
     "work",
-    "experience",
-    "focus",
-    "stack",
+    "expertise",
     "about",
+    "experience",
     "contact",
   ]);
+  await expect(page.locator("main > footer")).toHaveAttribute("id", "footer");
   await expect(page.locator("body")).not.toContainText("TODO");
   await expect(page.locator("body")).not.toContainText("QUESTIONS_I_ASK");
 });
 
-test("navigation follows the page sequence", async ({ page }, testInfo) => {
+test("navigation follows the page sequence", async ({ page }) => {
   await page.goto("/");
-  if (testInfo.project.name.startsWith("desktop")) {
+  if (page.viewportSize()!.width > 1024) {
     const navigation = page.getByRole("navigation", {
-      name: "Primary navigation",
+      name: "Main navigation",
     });
     await expect(
       navigation.getByRole("link").allTextContents(),
-    ).resolves.toEqual([
-      "Work",
-      "Experience",
-      "Stack",
-      "About",
-      "Contact",
-      "Résumé",
-    ]);
+    ).resolves.toEqual(["Work", "Expertise", "About", "Experience"]);
     await navigation.getByRole("link", { name: "Work" }).click();
   } else {
     await page.getByRole("button", { name: /menu/i }).click();
     await page
       .getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("link", { name: "Work" })
+      .getByRole("link", { name: "Selected work" })
       .click();
   }
   await expect(page).toHaveURL(/#work$/);
   await expect(page.locator("#work")).toBeInViewport();
 });
 
-test("mobile menu traps focus, closes with Escape, and restores focus", async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name.startsWith("desktop"),
-    "Mobile-only behavior",
-  );
+test("mobile menu closes with Escape and restores focus", async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 1024, "Mobile-only behavior");
   await page.goto("/");
   const trigger = page.getByRole("button", { name: /menu/i });
-  const close = page.getByRole("button", { name: "Close menu" });
-  const mobileMenu = page.locator("#mobile-menu");
+  const mobileMenu = page.locator("#mobile-navigation");
   await trigger.click();
-  await expect(page.locator("body")).toHaveClass(/menu-open/);
-  await expect(mobileMenu).toHaveCSS("background-color", "rgb(10, 12, 15)");
-  await expect(close).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(
-    mobileMenu.getByRole("link", { name: /LinkedIn/ }),
-  ).toBeFocused();
+  await expect(mobileMenu).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("body")).not.toHaveClass(/menu-open/);
+  await expect(mobileMenu).toBeHidden();
   await expect(trigger).toBeFocused();
 });
 
@@ -112,7 +118,7 @@ test("selected work presents five real products with responsive art direction", 
   await expect(page.locator("#work")).not.toContainText(
     "Each case study will show the problem",
   );
-  await expect(page.locator(".project-showcase")).toHaveCount(5);
+  await expect(page.locator(".project-card")).toHaveCount(5);
   for (const name of [
     "InflowAPM",
     "Socially AI",
@@ -127,10 +133,7 @@ test("selected work presents five real products with responsive art direction", 
   await expect(page.locator("#work")).not.toContainText(
     /placeholder|content slot/i,
   );
-  await expect(
-    page.locator('.project-picture source[media="(max-width: 699px)"]'),
-  ).toHaveCount(5);
-  const projectImages = page.locator(".project-picture img");
+  const projectImages = page.locator(".project-cover img");
   for (let index = 0; index < (await projectImages.count()); index += 1) {
     const image = projectImages.nth(index);
     await image.scrollIntoViewIfNeeded();
@@ -145,51 +148,48 @@ test("selected work presents five real products with responsive art direction", 
   const imageSources = await projectImages.evaluateAll((images) =>
     images.map((image) => (image as HTMLImageElement).currentSrc),
   );
-  const mobile = page.viewportSize()!.width <= 699;
   expect(
     imageSources.every((source) =>
-      decodeURIComponent(source).includes(
-        mobile ? "-mobile.webp" : "-web.webp",
-      ),
+      decodeURIComponent(source).includes("-web.webp"),
     ),
   ).toBe(true);
+  await page.getByRole("button", { name: /InflowAPM/ }).focus();
+  await page.getByRole("button", { name: /InflowAPM/ }).press("Enter");
   await expect(
-    page.getByRole("link", { name: "View InflowAPM live" }).first(),
+    page.getByRole("dialog").getByRole("link", { name: /Visit project/ }),
   ).toHaveAttribute("href", "https://inflowapm.vercel.app/");
-  await expect(
-    page.getByRole("link", { name: "View Socially AI live" }).first(),
-  ).toHaveAttribute("href", "https://socially-aii.netlify.app/");
 });
 
-test("mobile projects use a manual snap carousel with a current indicator", async ({
+test("tablet and mobile projects use the approved vertical stack", async ({
   page,
-}, testInfo) => {
+}) => {
   test.skip(
-    page.viewportSize()!.width > 699,
-    "The native project carousel is mobile-only",
+    page.viewportSize()!.width > 1024,
+    "The vertical stack is responsive-only",
   );
   await page.goto("/#work");
-  const collection = page.locator(".project-collection");
-  await expect(collection).toHaveCSS("scroll-snap-type", "x mandatory");
-  await expect(page.getByText("01", { exact: true }).last()).toBeVisible();
-  const next = page.getByRole("button", { name: "Show next project" });
-  await next.click();
-  await expect(page.getByText("02", { exact: true }).last()).toBeVisible();
-  await expect(collection.locator(".project-showcase").nth(1)).toBeInViewport();
-  expect(testInfo.project.name).toMatch(/^mobile-/);
+  const position = await page
+    .locator(".project-card")
+    .first()
+    .evaluate((el) => getComputedStyle(el).position);
+  expect(["sticky", "relative"]).toContain(position);
+  await expect(page.locator(".project-grid")).not.toHaveCSS(
+    "overflow-x",
+    "auto",
+  );
 });
 
 test("recruiter fast view is polished and keyboard dismissible", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: /60-second profile/i });
+  const trigger = page.getByRole("button", { name: "Recruiter overview ↗" });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Yasir Marwat", { exact: true })).toBeVisible();
   await expect(
-    dialog.getByText("Full-Stack Engineer · Backend-Leaning"),
+    dialog.getByText(/Full-stack product engineering/),
   ).toBeVisible();
   await expect(dialog).not.toContainText("TODO");
   await expect(dialog.getByRole("link", { name: /GitHub/ })).toHaveAttribute(
@@ -199,10 +199,10 @@ test("recruiter fast view is polished and keyboard dismissible", async ({
   await expect(
     dialog.getByRole("link", { name: "View résumé" }),
   ).toHaveAttribute("href", "/muhammad_yasir.pdf");
-  const close = dialog.getByRole("button", { name: "Close fast view" });
+  const close = dialog.getByRole("button", {
+    name: "Close recruiter overview",
+  });
   await expect(close).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(dialog.getByRole("link", { name: "Contact" })).toBeFocused();
   if (testInfo.project.name.startsWith("desktop")) {
     const viewport = page.viewportSize();
     expect(viewport).not.toBeNull();
@@ -242,9 +242,7 @@ test("resume PDF and verified social actions resolve", async ({
     "href",
     "https://www.linkedin.com/in/muhammad-yasir-50b240315/",
   );
-  const resume = page
-    .getByRole("link", { name: "Résumé", exact: true })
-    .first();
+  const resume = page.getByRole("link", { name: /Résumé/ }).first();
   await expect(resume).toHaveAttribute("href", "/muhammad_yasir.pdf");
   await expect(resume).toHaveAttribute("target", "_blank");
   const pdf = await request.get("/muhammad_yasir.pdf");
@@ -270,6 +268,7 @@ test("contact form validates and preserves values when Brevo rejects delivery", 
     "data-ready",
     "true",
   );
+  await showContactAction(page);
   await page.getByRole("button", { name: /send message/i }).click();
   await expect(page.getByText("Enter at least 2 characters.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address.")).toBeVisible();
@@ -278,6 +277,7 @@ test("contact form validates and preserves values when Brevo rejects delivery", 
   await page
     .getByLabel("Message")
     .fill("This is a valid test message for the portfolio contact form.");
+  await showContactAction(page);
   await page.getByRole("button", { name: /send message/i }).click();
   await expect(page.getByText(/message could not be delivered/i)).toBeVisible();
   await expect(page.getByLabel("Message")).toHaveValue(
@@ -306,9 +306,13 @@ test("contact form shows success only after a successful server response", async
   await page
     .getByLabel("Message")
     .fill("This request receives a controlled successful response.");
+  await showContactAction(page);
   await page.getByRole("button", { name: /send message/i }).click();
   await expect(page.getByText("Message sent.", { exact: true })).toBeVisible();
-  await expect(page.locator(".success-signal")).toHaveCount(1);
+  await expect(page.locator(".contact-form")).toHaveAttribute(
+    "data-status",
+    "success",
+  );
   await expect(page.getByLabel("Message")).toHaveValue("");
 });
 
@@ -431,55 +435,44 @@ test("reduced motion preserves the complete story", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Evidence belongs here." }),
+    page.getByRole("heading", { name: /Selected projects/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Where I contribute across a product." }),
+    page.getByRole("heading", { name: /From interface.*infrastructure/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Let’s talk about the work." }),
+    page.getByRole("heading", { name: /Let's make.*worth building/ }),
   ).toBeVisible();
 });
 
-test("stack workspace is grouped and keyboard or touch interactive", async ({
+test("capabilities are grouped and keyboard or touch interactive", async ({
   page,
-}, testInfo) => {
-  await page.goto("/#stack");
+}) => {
+  await page.goto("/#expertise");
   await expect(page.locator(".contact-form")).toHaveAttribute(
     "data-ready",
     "true",
   );
-  const workspace = page.locator(".stack-workspace");
-  await expect(workspace).toHaveAttribute("data-ready", "true");
-  if (testInfo.project.name.startsWith("desktop")) {
-    const desktop = workspace.locator(".stack-desktop");
-    await expect(desktop.getByRole("button")).toHaveCount(6);
-    await desktop.getByRole("button", { name: /Data & Async/ }).focus();
-    await expect(desktop.locator(".stack-stage")).toContainText("Data & Async");
-    await expect(desktop.locator(".stack-stage")).toContainText("BullMQ");
-    await expect(desktop.locator(".stack-stage")).toContainText("InflowAPM");
-  } else {
-    const mobile = workspace.locator(".stack-mobile");
-    await expect(mobile.locator('button[aria-expanded="true"]')).toHaveCount(0);
-    const trigger = mobile.getByRole("button", { name: /Data & Async/ });
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await expect(mobile.locator("#stack-panel-2")).toContainText("BullMQ");
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(mobile.locator('button[aria-expanded="true"]')).toHaveCount(0);
-  }
+  const capabilities = page.locator(".capability-list");
+  await expect(capabilities.getByRole("button")).toHaveCount(6);
+  const trigger = capabilities.getByRole("button", {
+    name: /Reliable systems/,
+  });
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(trigger).toContainText("Asynchronous workloads");
+  await trigger.press("Escape");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
-test("about uses a balanced product trace composition", async ({ page }) => {
+test("about uses the supplied portrait and verified profile copy", async ({
+  page,
+}) => {
   await page.goto("/#about");
   const about = page.locator("#about");
-  await expect(about.getByText("PRODUCT_TRACE")).toBeVisible();
-  for (const stage of ["Interface", "API", "Data", "Deployment"]) {
-    await expect(about.getByText(stage, { exact: true })).toBeVisible();
-  }
-  await expect(about).toContainText("CURIOUS");
-  await expect(about).toContainText("IMPROVE");
+  await expect(about.getByAltText("Portrait of Yasir Marwat")).toBeVisible();
+  await expect(about).toContainText("full-stack developer based in Peshawar");
+  await expect(about).not.toContainText(/university|degree/i);
 });
 
 test("smooth scrolling is declared and the browser console stays clean", async ({
