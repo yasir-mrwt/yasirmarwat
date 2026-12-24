@@ -83,7 +83,7 @@ test("mobile portrait, footer CTA and third principle card settle correctly", as
     "contain",
   );
   const cta = page.locator(".footer-intro .pill");
-  await expect(cta).toHaveCSS("font-size", "11px");
+  await expect(cta).toHaveCSS("font-size", "12px");
   expect(
     await cta.evaluate((el) => el.getBoundingClientRect().height),
   ).toBeGreaterThanOrEqual(44);

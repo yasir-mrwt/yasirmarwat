@@ -4862,29 +4862,23 @@ body.menu-open {
   .contact-intro > .text-link {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     min-height: var(--mobile-button-height);
-    padding: 8px 6px 8px 14px;
-    gap: var(--mobile-button-gap);
+    padding: 4px 0;
+    gap: 6px;
     border: 0;
-    border-radius: 999px;
-    font-size: var(--mobile-button-font);
+    border-bottom: 1px solid currentColor;
+    border-radius: 0;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.01em;
-    color: var(--paper);
-    background: linear-gradient(var(--ink), var(--ink)) center / 100% 32px
-      no-repeat;
+    color: inherit;
+    background: none;
   }
   .mobile-cta-arrow {
-    display: grid;
-    place-items: center;
-    width: var(--mobile-button-arrow);
-    height: var(--mobile-button-arrow);
-    border-radius: 50%;
-    font-size: 14px;
-    background: var(--accent);
-    color: var(--ink);
+    display: inline;
+    font-size: inherit;
+    color: inherit;
   }
   .hero-actions .plain-link {
     min-height: var(--mobile-button-height);
@@ -4894,7 +4888,25 @@ body.menu-open {
   .site-footer .footer-intro .pill {
     display: flex;
     width: max-content;
-    margin-inline: auto;
+    margin-inline: 0;
+  }
+  body .about-links .pill,
+  body .experience-head .pill,
+  body .contact .form-footer .pill,
+  body .site-footer .footer-intro .pill {
+    --mobile-button-font: 12px;
+    --mobile-button-arrow: 28px;
+    padding: 6px 6px 6px 16px;
+    background: var(--mobile-button-surface, var(--ink));
+  }
+  body .about-links .pill::before,
+  body .experience-head .pill::before,
+  body .contact .form-footer .pill::before,
+  body .site-footer .footer-intro .pill::before {
+    top: 8px;
+  }
+  .about-links {
+    gap: 20px;
   }
   .capability-row .circle-arrow {
     grid-row: 1/3;
@@ -4910,5 +4922,23 @@ body.menu-open {
   }
   .capability-row .capability-detail {
     grid-column: 2/4;
+  }
+}
+
+.footercontrols .reset {
+  position: relative;
+  min-height: 32px;
+  padding: 6px 12px;
+  line-height: 18px;
+}
+.footercontrols .reset::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+  border-radius: inherit;
+}
+@media (max-width: 700px) {
+  .footercontrols .reset {
+    min-height: 36px;
   }
 }

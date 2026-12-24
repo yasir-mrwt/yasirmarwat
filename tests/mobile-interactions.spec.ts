@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
 });
 
-test("mobile CTAs share compact metrics and capability controls are centered", async ({
+test("mobile CTAs preserve hero proportions and capability controls are centered", async ({
   page,
 }) => {
   const buttons = page.locator(
@@ -17,18 +17,24 @@ test("mobile CTAs share compact metrics and capability controls are centered", a
   );
   await expect(buttons).toHaveCount(5);
   for (const button of await buttons.all()) {
-    await expect(button).toHaveCSS("font-size", "11px");
-    await expect(button.locator(".arrow")).toHaveCSS("width", "24px");
+    const hero = await button.evaluate((el) => Boolean(el.closest(".hero")));
+    await expect(button).toHaveCSS("font-size", hero ? "11px" : "12px");
+    await expect(button.locator(".arrow")).toHaveCSS(
+      "width",
+      hero ? "24px" : "28px",
+    );
     expect(
       await button.evaluate((el) => el.getBoundingClientRect().height),
     ).toBeGreaterThanOrEqual(44);
   }
-  const centered = await page.locator(".footer-intro .pill").evaluate((el) => {
-    const b = el.getBoundingClientRect(),
-      p = el.parentElement!.getBoundingClientRect();
-    return Math.abs(b.left + b.width / 2 - p.left - p.width / 2);
-  });
-  expect(centered).toBeLessThan(1);
+  const leftAligned = await page
+    .locator(".footer-intro .pill")
+    .evaluate((el) => {
+      const b = el.getBoundingClientRect(),
+        p = el.parentElement!.getBoundingClientRect();
+      return Math.abs(b.left - p.left);
+    });
+  expect(leftAligned).toBeLessThan(1);
   const row = page.locator(".capability-row").first();
   await expect(row.locator(".circle-arrow")).toHaveCSS("width", "28px");
   expect(
