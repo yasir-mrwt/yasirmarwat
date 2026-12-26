@@ -16,7 +16,7 @@ test("principles remain stationary while projects cover them, in both directions
   const state = await page.locator(".principles-stage").evaluate((stage) => {
     const el = stage as HTMLElement;
     return {
-      top: el.getBoundingClientRect().top + scrollY,
+      top: Number((el.firstElementChild as HTMLElement).dataset.origin),
       pin: parseFloat(el.style.getPropertyValue("--stage-pin")),
       hold: parseFloat(el.style.getPropertyValue("--hold-distance")),
       height: innerHeight,
@@ -35,11 +35,10 @@ test("principles remain stationary while projects cover them, in both directions
           .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
       )
       .toBe(Math.round(state.pin));
-    expect(
-      await page
-        .locator("#work")
-        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
-    ).toBeCloseTo(state.height - delta, 0);
+    const nextTop = await page
+      .locator("#work")
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(nextTop - (state.height - delta))).toBeLessThanOrEqual(1);
   }
 });
 

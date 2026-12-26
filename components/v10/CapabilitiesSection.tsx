@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionIcon } from "@/components/v10/ActionIcon";
+
 import { useRef, useState } from "react";
 import { CapabilityIcon } from "./CapabilityIcon";
 
@@ -71,6 +73,7 @@ export function CapabilitiesSection() {
           onPointerLeave={(event) => {
             if (
               event.pointerType === "mouse" &&
+              window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
               !event.currentTarget.contains(document.activeElement)
             )
               setActive(null);
@@ -95,10 +98,18 @@ export function CapabilitiesSection() {
                   lastPointer.current = event.pointerType;
                 }}
                 onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") setActive(index);
+                  if (
+                    event.pointerType === "mouse" &&
+                    window.matchMedia("(hover: hover) and (pointer: fine)")
+                      .matches
+                  )
+                    setActive(index);
                 }}
                 onFocus={(event) => {
-                  if (event.currentTarget.matches(":focus-visible")) {
+                  if (
+                    lastPointer.current !== "touch" &&
+                    event.currentTarget.matches(":focus-visible")
+                  ) {
                     setActive(index);
                   }
                 }}
@@ -110,6 +121,7 @@ export function CapabilitiesSection() {
                   setActive(toggles && expanded ? null : index);
                 }}
                 onKeyDown={(event) => {
+                  lastPointer.current = "keyboard";
                   if (event.key === "Escape") setActive(null);
                 }}
               >
@@ -127,7 +139,7 @@ export function CapabilitiesSection() {
                   </span>
                 </span>
                 <span className="circle-arrow" aria-hidden="true">
-                  +
+                  <ActionIcon name="plus" />
                 </span>
               </button>
             );

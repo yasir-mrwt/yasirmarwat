@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionIcon } from "@/components/v10/ActionIcon";
+
 export function HeroSection() {
   return (
     <section className="scene scene--dark hero" id="home">
@@ -32,18 +34,24 @@ export function HeroSection() {
         </p>
         <div className="hero-actions">
           <a className="pill pill--light" href="#work">
-            Explore my work <span className="arrow">↘</span>
+            Explore my work{" "}
+            <span className="arrow">
+              <ActionIcon name="explore" />
+            </span>
           </a>
           <button
             className="plain-link fast"
             type="button"
-            onClick={() =>
+            onClick={(event) => {
+              // Safari does not focus tapped buttons automatically. Preserve
+              // this visible opener before forwarding to the shared dialog.
+              event.currentTarget.focus({ preventScroll: true });
               document
                 .querySelector<HTMLButtonElement>(".recruiter-dialog-trigger")
-                ?.click()
-            }
+                ?.click();
+            }}
           >
-            Recruiter overview ↗
+            Recruiter overview <ActionIcon />
           </button>
         </div>
       </div>
@@ -57,7 +65,7 @@ export function HeroSection() {
           <small>Product development &amp; deployment</small>
         </div>
         <a className="micro" href="#intro">
-          Scroll to explore ↓
+          Scroll to explore <ActionIcon name="down" />
         </a>
       </div>
     </section>

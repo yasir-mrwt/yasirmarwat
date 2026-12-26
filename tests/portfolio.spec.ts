@@ -23,11 +23,8 @@ async function showContactAction(page: Page) {
             });
             break;
           }
-          const stage = scene.parentElement!;
-          top += stage.classList.contains("scroll-stage")
-            ? stage.offsetHeight -
-              (parseFloat(stage.style.getPropertyValue("--overlap-room")) || 0)
-            : scene.offsetHeight;
+          top +=
+            scene.offsetHeight + (parseFloat(scene.style.marginBottom) || 0);
         }
       });
       await page.evaluate(
@@ -220,7 +217,10 @@ test("recruiter fast view is polished and keyboard dismissible", async ({
 }, testInfo) => {
   await page.goto("/");
   await expect(page.locator(".loader")).toBeHidden({ timeout: 4000 });
-  const trigger = page.getByRole("button", { name: "Recruiter overview ↗" });
+  const trigger = page.getByRole("button", {
+    name: "Recruiter overview",
+    exact: true,
+  });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -501,7 +501,9 @@ test("capabilities are grouped and keyboard or touch interactive", async ({
   const trigger = capabilities.getByRole("button", {
     name: /Reliable systems/,
   });
-  await trigger.click();
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0))
+    await trigger.tap();
+  else await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(trigger).toContainText("Asynchronous workloads");
   await trigger.press("Escape");

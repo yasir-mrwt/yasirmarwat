@@ -11,12 +11,7 @@ export function PortfolioMotion() {
   const loaderRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const loader = loaderRef.current;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!loader || openingCompleted) return;
-    if (reduced.matches) {
-      openingCompleted = true;
-      return;
-    }
     loader.hidden = false;
     loader.classList.add("run");
     document.querySelector(".hero .wrap")?.classList.add("enter");
@@ -33,15 +28,10 @@ export function PortfolioMotion() {
       )
         finish();
     };
-    const onPreference = () => {
-      if (reduced.matches) finish();
-    };
     loader.addEventListener("animationend", onEnd);
-    reduced.addEventListener("change", onPreference);
     return () => {
       window.clearTimeout(timer);
       loader.removeEventListener("animationend", onEnd);
-      reduced.removeEventListener("change", onPreference);
       loader.hidden = true;
       loader.classList.remove("run");
     };

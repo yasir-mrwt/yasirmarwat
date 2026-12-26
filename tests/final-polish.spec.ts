@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("opening plays on refresh, ignores stale storage and honors reduced motion", async ({
+test("opening plays on refresh, ignores stale storage and runs for either motion preference", async ({
   page,
 }) => {
   await page.addInitScript(() => {

@@ -12,6 +12,7 @@ html {
   --deep: #43682b;
   --sage: #e6eadf;
   --nav: 76px;
+  --scene-height: 100svh;
   --g: clamp(22px, 5.2vw, 100px);
   --max: 1512px;
   font-family:
@@ -327,7 +328,7 @@ h2 em {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
 }
 .introduction {
@@ -1375,25 +1376,6 @@ dialog .dialog-fact p {
     grid-template-columns: 1fr;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *:before {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-  .scene {
-    position: relative;
-    top: auto !important;
-    border-radius: 0 !important;
-  }
-  .loader {
-    display: none !important;
-  }
-  .statement span {
-    color: var(--ink) !important;
-  }
-}
 
 /* Final motion & surface refinements */
 .sr-only {
@@ -1438,10 +1420,12 @@ dialog .dialog-fact p {
   display: inline-block;
   vertical-align: bottom;
   overflow: hidden;
-  height: 1.1em;
+  height: var(--roll-row-height, 1.1em);
   width: 4.05em;
   text-align: left;
   position: relative;
+  contain: paint;
+  clip-path: inset(0);
   margin-left: 0.01em;
 }
 .roll-track {
@@ -1455,7 +1439,10 @@ dialog .dialog-fact p {
   transition: transform 0.62s cubic-bezier(0.22, 0.82, 0.25, 1);
 }
 .roll-track > span {
-  height: 1.1em;
+  height: var(--roll-row-height, 1.1em);
+  flex: 0 0 var(--roll-row-height, 1.1em);
+  overflow: hidden;
+  clip-path: inset(0);
   line-height: 1.1;
   white-space: nowrap;
   display: block;
@@ -1689,7 +1676,7 @@ main {
     grid-row: 2;
   }
   .about {
-    min-height: calc(100svh - var(--nav));
+    min-height: calc(var(--scene-height) - var(--nav));
   }
   .about .portrait {
     max-height: none;
@@ -1704,17 +1691,7 @@ main {
     font-size: 10px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .hero .roll-track {
-    transition: none !important;
-  }
-  .loader {
-    display: none !important;
-  }
-  .hero .wrap.enter > * {
-    animation: none !important;
-  }
-}
+
 /* V8 baseline — responsive adaptation of the approved V7, not a desktop redesign. */
 .mobile-only,
 .stack-hint {
@@ -2151,7 +2128,7 @@ main {
   .hero .roll {
     display: block;
     width: 100%;
-    height: 1.1em;
+    height: var(--roll-row-height, 1.1em);
     text-align: center;
   }
   .hero h1 br {
@@ -2520,22 +2497,7 @@ main {
     padding-bottom: 0;
   }
 }
-@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
-  .stack-card {
-    position: relative;
-    top: auto !important;
-  }
-  .project-grid,
-  .principle-grid {
-    padding-bottom: 0;
-  }
-  .stack-hint .track {
-    display: none;
-  }
-  .site-footer .letter {
-    touch-action: auto;
-  }
-}
+
 /* Avoid hover/magnetic effects on touch; native touch scrolling is always available. */
 @media (pointer: coarse) {
   .letter {
@@ -2607,11 +2569,7 @@ main {
     overflow-wrap: normal;
   }
 }
-@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
-  .stack-hint {
-    display: none;
-  }
-}
+
 @media (max-width: 1024px) {
   .unstack .stack-card {
     position: relative;
@@ -2810,7 +2768,7 @@ main {
     position: sticky;
     top: var(--pin, var(--nav)) !important;
     overflow: clip;
-    min-height: calc(100svh - var(--nav));
+    min-height: calc(var(--scene-height) - var(--nav));
     border-radius: var(--radius, var(--scene-radius))
       var(--radius, var(--scene-radius)) 0 0;
   }
@@ -2851,10 +2809,23 @@ main {
   .principle-grid {
     max-width: 600px;
     margin-inline: auto;
-    padding-bottom: var(--stack-end, 32px);
+    padding-bottom: 0;
     overflow: visible;
     position: relative;
     display: flow-root;
+  }
+  .project-grid::after,
+  .principle-grid::after {
+    content: "";
+    display: block;
+    height: var(--stack-end, 0px);
+  }
+  .project-grid.unstack::after,
+  .principle-grid.unstack::after {
+    height: 0;
+  }
+  .stack-card:last-child {
+    margin-bottom: 0 !important;
   }
   .stack-hint {
     max-width: 600px;
@@ -3309,26 +3280,6 @@ main {
     aspect-ratio: 4/3;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scene:not(.hero),
-  .scene.hero {
-    position: relative !important;
-    top: auto !important;
-    border-radius: 0 !important;
-  }
-  .stack-card,
-  .stack-hint {
-    position: relative !important;
-    top: auto !important;
-  }
-  .project-grid,
-  .principle-grid {
-    padding-bottom: 0 !important;
-  }
-  .stack-hint {
-    display: none !important;
-  }
-}
 
 @media (max-width: 1024px) {
   .site-nav,
@@ -3642,10 +3593,29 @@ main {
   font-size: 0;
 }
 .capability-row .circle-arrow::before {
-  content: "+";
+  content: none;
   font-size: 23px;
   font-weight: 400;
   line-height: 1;
+}
+
+/* SVG actions keep their existing text-relative proportions on every platform. */
+.action-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.12em;
+}
+.capability-row .circle-arrow .action-icon {
+  width: 23px;
+  height: 23px;
+}
+@media (max-width: 700px) {
+  .capability-row .circle-arrow .action-icon {
+    width: 18px;
+    height: 18px;
+  }
 }
 .capability-row.is-active .circle-arrow {
   transform: rotate(45deg);
@@ -4247,19 +4217,7 @@ dialog .micro {
     max-height: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .capability-row .desc,
-  .capability-row.is-active .desc {
-    transition: none;
-  }
-  .site-footer .letter {
-    cursor: default;
-  }
-  .footercontrols,
-  .footer-bottom .micro {
-    display: none;
-  }
-}
+
 /* Hidden attributes must win over modal utility/link display styles. */
 [hidden] {
   display: none !important;
@@ -4484,16 +4442,28 @@ body.menu-open {
     font-size: 11px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .loader {
-    display: none !important;
-  }
-}
 
 /* Targeted final refinements: measured holds use native document scrolling. */
+@media (max-width: 1024px) {
+  :root {
+    /* Stable while Safari's browser chrome expands/contracts. Only the final
+       footer uses dvh, so its resize never changes origins above it. */
+    --scene-height: 100lvh;
+  }
+  .experience-row > div > small,
+  .experience-row > div > span {
+    display: block;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .experience-row > div > span {
+    margin-top: 4px;
+  }
+}
 .scroll-stage {
-  position: relative;
-  display: flow-root;
+  /* Keep every scene in the same sticky containing block. A separate stage
+     used to release its child before the incoming scene had covered it. */
+  display: contents;
 }
 .intro-stage {
   z-index: 2;
@@ -4502,19 +4472,16 @@ body.menu-open {
   z-index: 3;
 }
 .introduction {
-  min-height: calc(100svh - var(--nav));
+  min-height: calc(var(--scene-height) - var(--nav));
   display: flex;
   align-items: center;
 }
 .scroll-stage[data-hold="true"] {
-  height: calc(
-    var(--section-height) + var(--hold-distance) + var(--overlap-room)
-  );
-  margin-bottom: calc(-1 * var(--overlap-room));
+  height: auto;
 }
 .scroll-stage[data-hold="true"] > .scene {
   position: sticky !important;
-  top: var(--stage-pin, var(--nav)) !important;
+  top: var(--pin, var(--nav)) !important;
   min-height: var(--usable-height);
 }
 .about .about-grid {
@@ -4538,14 +4505,25 @@ body.menu-open {
 .site-footer .footer-wordmark {
   overflow: visible;
 }
+.scene.site-footer {
+  margin-bottom: 0;
+}
+@media (min-width: 701px) and (max-width: 1024px) {
+  .scene.site-footer {
+    min-height: 100dvh;
+  }
+}
 .site-footer .letter {
   touch-action: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .site-footer .letter {
-    touch-action: pan-y;
-  }
+.site-footer .footer-wrap {
+  position: relative;
+  z-index: 1;
 }
+.hero-bottom {
+  z-index: 1;
+}
+
 @media (max-width: 700px) {
   .loader .sweep {
     height: 140svh;
@@ -4651,7 +4629,7 @@ body.menu-open {
     height: 0;
   }
   .scene.about {
-    min-height: calc(100svh - var(--nav));
+    min-height: calc(var(--scene-height) - var(--nav));
     padding-block: 24px;
     display: flex;
     align-items: center;
@@ -4664,15 +4642,25 @@ body.menu-open {
     gap: 18px;
   }
   .about .portrait {
-    height: clamp(170px, 23svh, 200px);
-    width: calc(clamp(170px, 23svh, 200px) * 0.8);
+    --portrait-photo-height: clamp(216px, 30svh, 248px);
+    height: calc(var(--portrait-photo-height) + 28px);
+    width: calc(var(--portrait-photo-height) * 0.8);
     margin-inline: auto;
     max-height: none;
     aspect-ratio: 4 / 5;
   }
   .about .portrait img {
+    height: var(--portrait-photo-height) !important;
     object-fit: contain;
     object-position: center;
+  }
+  .about .portrait small {
+    inset: auto 0 0;
+    height: 28px;
+    padding: 8px 9px;
+    font-size: 9px;
+    line-height: 12px;
+    white-space: nowrap;
   }
   .about-copy h2 {
     font-size: 36px;
@@ -4689,9 +4677,10 @@ body.menu-open {
     gap: 16px;
   }
   .scene.site-footer {
-    min-height: calc(100svh - var(--nav));
+    min-height: calc(100dvh - var(--nav));
     padding-top: 24px;
-    padding-bottom: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    margin-bottom: 0;
   }
   .site-footer .footer-wrap {
     gap: 14px;
@@ -4799,13 +4788,6 @@ body.menu-open {
   }
   .site-footer .footer-bottom {
     padding-top: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .scroll-stage {
-    padding-bottom: 0 !important;
-    margin-bottom: 0 !important;
-    height: auto !important;
   }
 }
 

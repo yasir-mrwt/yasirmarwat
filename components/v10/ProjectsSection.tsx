@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ActionIcon } from "@/components/v10/ActionIcon";
 import { useRef, useState } from "react";
 import { projects, type Project } from "@/data/projects";
 
@@ -83,7 +84,7 @@ export function ProjectsSection() {
                   <span className="projectaction">
                     <span>View project</span>
                     <span className="circle-arrow" aria-hidden="true">
-                      ↗
+                      <ActionIcon />
                     </span>
                   </span>
                 </div>
@@ -112,7 +113,7 @@ export function ProjectsSection() {
             target="_blank"
             rel="noreferrer"
           >
-            View GitHub ↗
+            View GitHub <ActionIcon />
           </a>
         </div>
       </div>
@@ -144,7 +145,7 @@ export function ProjectsSection() {
               aria-label="Close project details"
               onClick={() => dialogRef.current?.close()}
             >
-              ×
+              <ActionIcon name="close" />
             </button>
             <span className="micro">{activeProject.type}</span>
             <h2 id="case-title">{activeProject.title}</h2>
@@ -171,7 +172,10 @@ export function ProjectsSection() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Visit project <span className="arrow">↗</span>
+                Visit project{" "}
+                <span className="arrow">
+                  <ActionIcon />
+                </span>
               </a>
               {activeProject.links.source ? (
                 <a
@@ -180,7 +184,7 @@ export function ProjectsSection() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Source code ↗
+                  Source code <ActionIcon />
                 </a>
               ) : null}
             </div>

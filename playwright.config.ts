@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const testPort = process.env.PORTFOLIO_TEST_PORT ?? "3000";
-const testUrl = `http://127.0.0.1:${testPort}`;
+const testUrl = `http://${process.env.PORTFOLIO_TEST_HOST ?? "127.0.0.1"}:${testPort}`;
 
 export default defineConfig({
   testDir: "./tests",
@@ -11,18 +11,34 @@ export default defineConfig({
     baseURL: testUrl,
     trace: "on-first-retry",
   },
-  webServer: {
-    command: `npm run start -- --hostname 127.0.0.1 --port ${testPort}`,
-    url: testUrl,
-    reuseExistingServer: false,
-    env: {
-      BREVO_API_KEY: "",
-      CONTACT_TO_EMAIL: "",
-      CONTACT_FROM_EMAIL: "",
-      CONTACT_FROM_NAME: "",
-    },
-  },
+  // Explicitly opt into testing the running LAN development server. Production
+  // tests still launch an isolated server with contact delivery disabled.
+  webServer:
+    process.env.PORTFOLIO_DEV_TEST === "1"
+      ? undefined
+      : {
+          command: `npm run start -- --hostname 127.0.0.1 --port ${testPort}`,
+          url: testUrl,
+          reuseExistingServer: false,
+          env: {
+            BREVO_API_KEY: "",
+            CONTACT_TO_EMAIL: "",
+            CONTACT_FROM_EMAIL: "",
+            CONTACT_FROM_NAME: "",
+          },
+        },
   projects: [
+    ...(process.env.PORTFOLIO_CROSS_BROWSER === "1"
+      ? (["webkit", "firefox"] as const).map((browserName) => ({
+          name: `mobile-${browserName}`,
+          use: {
+            browserName,
+            viewport: { width: 390, height: 844 },
+            hasTouch: true,
+            ...(browserName === "webkit" ? { isMobile: true } : {}),
+          },
+        }))
+      : []),
     ...(process.env.PORTFOLIO_WEBKIT === "1"
       ? [
           {

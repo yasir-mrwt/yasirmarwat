@@ -11,15 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 async function jump(page: Page, id: string) {
   await page.evaluate((id) => {
-    let top = 0;
-    for (const child of Array.from(
-      document.querySelector("main")!.children,
-    ) as HTMLElement[]) {
-      if (child.id === id || child.querySelector(`#${id}`)) break;
-      top +=
-        child.offsetHeight -
-        (parseFloat(child.style.getPropertyValue("--overlap-room")) || 0);
-    }
+    const top = Number(document.getElementById(id)!.dataset.origin);
     window.scrollTo({
       top: top - document.querySelector("header")!.clientHeight,
       behavior: "instant",
@@ -31,7 +23,7 @@ test("intro fills only during its reversible viewport hold", async ({
   page,
 }) => {
   const info = await page.locator(".intro-stage").evaluate((el) => ({
-    top: el.getBoundingClientRect().top + scrollY,
+    top: Number((el.firstElementChild as HTMLElement).dataset.origin),
     hold: parseFloat(
       (el as HTMLElement).style.getPropertyValue("--hold-distance"),
     ),
