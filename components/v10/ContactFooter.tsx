@@ -1,5 +1,6 @@
 import { ContactForm } from "@/components/sections/ContactForm";
 import { profileData } from "@/data/profile";
+import { ActionIcon } from "@/components/v10/ActionIcon";
 
 export function ContactSection() {
   return (
@@ -32,7 +33,7 @@ export function ContactSection() {
             >
               LinkedIn{" "}
               <span className="mobile-cta-arrow" aria-hidden="true">
-                ↗
+                <ActionIcon />
               </span>
             </a>
           </div>
@@ -65,7 +66,10 @@ export function SiteFooter() {
               engineering and product development.
             </p>
             <a className="pill pill--light" href="#contact">
-              Get in touch <span className="arrow">↗</span>
+              Get in touch{" "}
+              <span className="arrow">
+                <ActionIcon />
+              </span>
             </a>
           </div>
           <div className="footer-column">
@@ -83,19 +87,21 @@ export function SiteFooter() {
               target="_blank"
               rel="noreferrer"
             >
-              GitHub ↗
+              GitHub <ActionIcon />
             </a>
             <a
               href={profileData.socials.linkedin}
               target="_blank"
               rel="noreferrer"
             >
-              LinkedIn ↗
+              LinkedIn <ActionIcon />
             </a>
             <a href={profileData.resumeUrl} target="_blank" rel="noreferrer">
-              Résumé ↗
+              Résumé <ActionIcon />
             </a>
-            <a href="#home">Back to top ↑</a>
+            <a href="#home">
+              Back to top <ActionIcon name="up" />
+            </a>
           </div>
         </div>
         <div className="footer-word-area">
@@ -127,7 +133,7 @@ export function SiteFooter() {
               type="button"
               aria-label="Reset the wordmark"
             >
-              Reset ↺
+              Reset <ActionIcon name="reset" />
             </button>
           </div>
         </div>

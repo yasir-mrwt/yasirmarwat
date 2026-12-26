@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/v10/BrandLogo";
+import { ActionIcon } from "@/components/v10/ActionIcon";
 import { profileData } from "@/data/profile";
 
 const navigation = [
@@ -103,10 +104,13 @@ export function SiteHeader() {
             target="_blank"
             rel="noreferrer"
           >
-            Résumé ↗
+            Résumé <ActionIcon />
           </a>
           <a className="pill pill--light" href="#contact">
-            Let&apos;s talk <span className="arrow">↗</span>
+            Let&apos;s talk{" "}
+            <span className="arrow">
+              <ActionIcon />
+            </span>
           </a>
         </div>
         <nav
@@ -166,7 +170,7 @@ export function SiteHeader() {
           aria-label="Close recruiter overview"
           onClick={() => dialogRef.current?.close()}
         >
-          ×
+          <ActionIcon name="close" />
         </button>
         <span className="micro">Recruiter overview</span>
         <h2>Yasir Marwat</h2>
@@ -200,7 +204,7 @@ export function SiteHeader() {
             target="_blank"
             rel="noreferrer"
           >
-            LinkedIn ↗
+            LinkedIn <ActionIcon />
           </a>
           <a
             className="pill"
@@ -208,7 +212,10 @@ export function SiteHeader() {
             target="_blank"
             rel="noreferrer"
           >
-            View résumé <span className="arrow">↗</span>
+            View résumé{" "}
+            <span className="arrow">
+              <ActionIcon />
+            </span>
           </a>
           <a
             className="text-link"
@@ -216,7 +223,7 @@ export function SiteHeader() {
             target="_blank"
             rel="noreferrer"
           >
-            GitHub ↗
+            GitHub <ActionIcon />
           </a>
           <a
             className="text-link"

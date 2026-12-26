@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { experience } from "@/data/experience";
 import { profileData } from "@/data/profile";
+import { ActionIcon } from "@/components/v10/ActionIcon";
 
 export function AboutSection() {
   return (
@@ -43,7 +44,10 @@ export function AboutSection() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Explore GitHub <span className="arrow">↗</span>
+                Explore GitHub{" "}
+                <span className="arrow">
+                  <ActionIcon />
+                </span>
               </a>
               <a
                 className="text-link"
@@ -53,7 +57,7 @@ export function AboutSection() {
               >
                 LinkedIn{" "}
                 <span className="mobile-cta-arrow" aria-hidden="true">
-                  ↗
+                  <ActionIcon />
                 </span>
               </a>
             </div>
@@ -92,7 +96,10 @@ export function ExperienceSection() {
             target="_blank"
             rel="noreferrer"
           >
-            View résumé <span className="arrow">↗</span>
+            View résumé{" "}
+            <span className="arrow">
+              <ActionIcon />
+            </span>
           </a>
         </div>
         <div className="experience-table">
@@ -105,7 +112,7 @@ export function ExperienceSection() {
               <time>{item.period}</time>
               <div>
                 <h3>{item.company}</h3>
-                <small>{item.role}</small>
+                <small>{item.role}</small>{" "}
                 <span>
                   {item.location} · {item.arrangement}
                 </span>

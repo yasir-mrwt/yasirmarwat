@@ -3,6 +3,7 @@
 import { FormEvent, useState, useSyncExternalStore } from "react";
 import { contactSchema } from "@/lib/contact";
 import { SuccessSignal } from "@/components/ui/SuccessSignal";
+import { ActionIcon } from "@/components/v10/ActionIcon";
 
 type Field = "name" | "email" | "message";
 type Values = Record<Field, string>;
@@ -187,7 +188,9 @@ export function ContactForm() {
       <div className="form-footer">
         <button className="pill" type="submit" disabled={status === "pending"}>
           {status === "pending" ? "Sending…" : "Send message"}{" "}
-          <span className="arrow">↗</span>
+          <span className="arrow">
+            <ActionIcon />
+          </span>
         </button>
         <div
           className={`form-status form-status--${status}`}

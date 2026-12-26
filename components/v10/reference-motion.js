@@ -26,7 +26,6 @@ export function startPortfolioMotion() {
       n = clamp(n);
       return n * n * (3 - 2 * n);
     },
-    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     nav = $(".site-nav"),
     scenes = $$(".scene"),
     hero = $(".hero"),
@@ -38,9 +37,11 @@ export function startPortfolioMotion() {
     short = matchMedia("(max-height:500px)");
   const vhProbe = document.createElement("div");
   vhProbe.setAttribute("aria-hidden", "true");
+  vhProbe.dataset.motionViewport = "true";
   vhProbe.style.cssText =
-    "position:fixed;visibility:hidden;pointer-events:none;width:0;height:100svh;top:0;left:0";
+    "position:fixed;visibility:hidden;pointer-events:none;width:0;height:var(--scene-height,100svh);top:0;left:0";
   document.body.append(vhProbe);
+  // Safari's toolbar changes the visual viewport, not the section geometry.
   const viewportHeight = () =>
     mobile.matches ? vhProbe.offsetHeight || innerHeight : innerHeight;
   let stackState = [];
@@ -54,7 +55,9 @@ export function startPortfolioMotion() {
     stackState = stackGroups.map((group) => {
       const hint = group.previousElementSibling,
         cards = [...group.children].filter((c) => c.getClientRects().length);
-      if (!mobile.matches || reduced || short.matches || !cards.length) {
+      cards.forEach((c) => c.style.removeProperty("min-height"));
+      if (!mobile.matches || short.matches || !cards.length) {
+        group.dataset.stackMode = short.matches ? "short" : "desktop";
         group.classList.toggle("unstack", mobile.matches);
         hint.classList.toggle("inactive", mobile.matches);
         group.style.removeProperty("--stack-end");
@@ -64,12 +67,13 @@ export function startPortfolioMotion() {
         maxH = Math.max(...heights),
         step = 8,
         totalStep = step * (cards.length - 1),
-        usable = H - N;
+        usable = (mobile.matches ? vhProbe.offsetHeight || H : H) - N;
       const section = group.closest(".scene"),
         bottomPad = parseFloat(getComputedStyle(section).paddingBottom) || 0;
       const minTop = N + 50,
         maxTop = H - maxH - totalStep - bottomPad - 8;
       const tooTall = maxTop < minTop;
+      group.dataset.stackMode = tooTall ? "content-overflow" : "stacked";
       group.classList.toggle("unstack", tooTall);
       hint.classList.toggle("inactive", tooTall);
       if (tooTall) {
@@ -83,22 +87,15 @@ export function startPortfolioMotion() {
           Math.min(maxTop, N + (usable - maxH - totalStep) * 0.43),
         ),
       );
-      const lastH = heights[heights.length - 1],
+      cards.forEach((c) => (c.style.minHeight = maxH + "px"));
+      const lastH = maxH,
         lastTop = top + totalStep;
-      // Exact minimum tail distance: the last card reaches its overlap point before the
-      // outer scene pins. A short hold is shared by both work and principles.
-      const end = Math.max(
-        22,
-        Math.round(H - bottomPad - lastH - lastTop + 24),
-      );
+      // Real trailing content, shared by both stacks, lets the final card reach
+      // its sticky position exactly when the outer scene reaches its resting top.
+      const end = Math.max(0, Math.ceil(H - bottomPad - lastH - lastTop));
       group.style.setProperty("--stack-top", top + "px");
       group.style.setProperty("--stack-step", step + "px");
-      group.style.setProperty(
-        "--stack-end",
-        (group.classList.contains("principle-grid")
-          ? Math.max(0, end - 24)
-          : end) + "px",
-      );
+      group.style.setProperty("--stack-end", end + "px");
       group.style.setProperty(
         "--stack-gap",
         Math.round(Math.min(42, Math.max(24, H * 0.037))) + "px",
@@ -135,53 +132,88 @@ export function startPortfolioMotion() {
   const intro = $(".introduction"),
     principles = $(".principles");
   const stages = [intro, principles];
-  function layout() {
+  let previousHeight = innerHeight,
+    previousDocumentHeight = 0,
+    previousScroll = scrollY,
+    keepEnd = false;
+  let geometry = "",
+    layoutCount = 0;
+  // Keep delayed ResizeObserver measurements at the end too. The next user
+  // gesture releases this anchor immediately, so reverse scrolling stays native.
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) =>
+    on(window, type, () => (keepEnd = false), { passive: true }),
+  );
+  function layout(force = false) {
+    const heightChanged = previousHeight !== innerHeight;
+    const wasAtEnd =
+      previousDocumentHeight > 0 &&
+      previousDocumentHeight - previousScroll - previousHeight <= 2;
     const H = viewportHeight(),
       N = nav.offsetHeight;
-    measureStacks(H, N);
-    stages.forEach((section) => {
-      const stage = section.parentElement;
-      const usable = H - N;
-      stage.style.setProperty("--usable-height", usable + "px");
-      stage.style.setProperty("--section-height", section.offsetHeight + "px");
-      const fits = section.scrollHeight <= usable + 1;
-      const enabled =
-        !reduced && !short.matches && (fits || section === principles);
-      stage.style.setProperty(
-        "--stage-pin",
-        Math.min(N, H - section.offsetHeight) + "px",
-      );
-      const hold =
-        section === intro
-          ? Math.min(560, Math.round(H * 0.65))
-          : mobile.matches
-            ? 0
-            : Math.round(Math.min(100, H * 0.12));
-      stage.dataset.hold = String(enabled);
-      stage.style.setProperty("--hold-distance", enabled ? hold + "px" : "0px");
-      stage.style.setProperty(
-        "--overlap-room",
-        enabled ? usable + "px" : "0px",
-      );
-    });
-    let y = 0;
-    origins = scenes.map((s, i) => {
-      const old = y;
-      const stage = s.parentElement;
-      y += stage.classList.contains("scroll-stage")
-        ? stage.offsetHeight -
-          (parseFloat(stage.style.getPropertyValue("--overlap-room")) || 0)
-        : s.offsetHeight;
-      const pin = Math.min(i === 0 ? 0 : N, H - s.offsetHeight);
-      s.style.setProperty("--pin", pin + "px");
-      return old;
-    });
+    const nextGeometry = `${innerWidth}:${H}:${N}`;
+    if (force || geometry !== nextGeometry) {
+      measureStacks(H, N);
+      stages.forEach((section) => {
+        const stage = section.parentElement;
+        const usable = H - N;
+        stage.style.setProperty("--usable-height", usable + "px");
+        const fits = section.scrollHeight <= usable + 1;
+        const enabled = !short.matches && (fits || section === principles);
+        const hold =
+          section === intro
+            ? mobile.matches
+              ? Math.min(280, Math.round(H * 0.32))
+              : Math.min(420, Math.round(H * 0.45))
+            : mobile.matches
+              ? 0
+              : Math.round(Math.min(100, H * 0.12));
+        stage.dataset.hold = String(enabled);
+        stage.style.setProperty(
+          "--hold-distance",
+          enabled ? hold + "px" : "0px",
+        );
+        section.style.marginBottom = enabled ? hold + "px" : "0px";
+      });
+      let y = 0;
+      origins = scenes.map((s, i) => {
+        const old = y;
+        const sectionHeight = s.getBoundingClientRect().height;
+        y += sectionHeight + (parseFloat(s.style.marginBottom) || 0);
+        // The final section must fill Safari's current visible viewport, not
+        // the small viewport left behind by its expanded browser chrome.
+        const height = s === foot ? innerHeight : H;
+        const pin = Math.min(i === 0 ? 0 : N, height - sectionHeight);
+        s.style.setProperty("--pin", pin + "px");
+        s.dataset.origin = old;
+        if (s.parentElement.classList.contains("scroll-stage"))
+          s.parentElement.style.setProperty("--stage-pin", pin + "px");
+        return old;
+      });
+      geometry = nextGeometry;
+      document.documentElement.dataset.motionLayouts = String(++layoutCount);
+    }
+    // The footer alone follows the live viewport; preceding sections stay put.
+    foot.style.setProperty(
+      "--pin",
+      Math.min(N, innerHeight - foot.getBoundingClientRect().height) + "px",
+    );
+    // Preserve the closing position when Safari retracts its toolbar after
+    // reaching the end. ResizeObserver may update card travel a frame later.
+    if (heightChanged && wasAtEnd) keepEnd = true;
+    if (keepEnd)
+      scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: "instant",
+      });
+    previousHeight = innerHeight;
+    previousDocumentHeight = document.documentElement.scrollHeight;
+    previousScroll = scrollY;
     update();
   }
   function p(el, a = 1, b = 0.35) {
     const r = el.getBoundingClientRect();
     const H = viewportHeight();
-    return reduced ? 1 : clamp((H * a - r.top) / (H * (a - b)));
+    return clamp((H * a - r.top) / (H * (a - b)));
   }
   function reveal(el, t, d = 32) {
     const k = ease(t);
@@ -200,7 +232,7 @@ export function startPortfolioMotion() {
       const span = mobile.matches ? Math.min(164, Math.max(96, H * 0.2)) : 153;
       s.style.setProperty(
         "--radius",
-        (i === 0 || reduced ? 0 : maxRadius * ease((d - 1) / span)) + "px",
+        (i === 0 ? 0 : maxRadius * ease((d - 1) / span)) + "px",
       );
       if (d <= 1 && r.bottom > N) active = s;
     });
@@ -245,8 +277,7 @@ export function startPortfolioMotion() {
     const q = fill * (words.length + 4);
     spans.forEach((s, i) => {
       const x = q - i;
-      s.style.color =
-        reduced || x > 2 ? "#101512" : x > 0 ? "#43682b" : "#687364";
+      s.style.color = x > 2 ? "#101512" : x > 0 ? "#43682b" : "#687364";
     });
     const f = $(".principles"),
       k = p(f, 1, 0.12),
@@ -283,14 +314,14 @@ export function startPortfolioMotion() {
     const about = $(".about"),
       portrait = $(".portrait"),
       aboutCopy = $(".about-copy");
-    const aboutProgress = reduced ? 1 : ease(p(about, 0.88, 0.24));
+    const aboutProgress = ease(p(about, 0.88, 0.24));
     portrait.style.clipPath = `inset(${(1 - aboutProgress) * 12}% ${(1 - aboutProgress) * 5}% ${(1 - aboutProgress) * 12}% ${(1 - aboutProgress) * 5}% round 12px)`;
     portrait.querySelector("img").style.transform =
       `translateY(${(1 - aboutProgress) * 18}px) scale(${1 + (1 - aboutProgress) * 0.045})`;
     [...aboutCopy.children].forEach((element, index) => {
-      const progress = reduced
-        ? 1
-        : ease(clamp((p(about, 0.88, 0.24) - index * 0.055) / 0.78));
+      const progress = ease(
+        clamp((p(about, 0.88, 0.24) - index * 0.055) / 0.78),
+      );
       element.style.clipPath = `inset(0 0 ${(1 - progress) * 100}% 0)`;
       element.style.transform = `translateY(${(1 - progress) * 14}px)`;
     });
@@ -299,6 +330,9 @@ export function startPortfolioMotion() {
     $(".expline").style.transform = `scaleY(${p(table, 1, 0.27)})`;
   }
   function schedule() {
+    // WebKit clamps scrollY before its resize event updates dvh. Retain the
+    // pre-resize end position until layout reconciles the new footer height.
+    if (innerHeight === previousHeight) previousScroll = scrollY;
     if (!pending) {
       pending = true;
       requestAnimationFrame(() => {
@@ -308,19 +342,39 @@ export function startPortfolioMotion() {
     }
   }
   on(window, "scroll", schedule, { passive: true });
-  on(window, "resize", layout);
-  const ro = new ResizeObserver(() => requestAnimationFrame(layout));
+  let layoutFrame = 0,
+    forceLayout = false;
+  function queueLayout(force = false) {
+    forceLayout ||= force;
+    if (layoutFrame) return;
+    layoutFrame = requestAnimationFrame(() => {
+      layoutFrame = 0;
+      const refresh = forceLayout;
+      forceLayout = false;
+      layout(refresh);
+    });
+  }
+  on(window, "resize", () => queueLayout());
+  if (window.visualViewport)
+    on(window.visualViewport, "resize", () => queueLayout());
+  const ro = new ResizeObserver((entries) =>
+    queueLayout(
+      entries.some(({ target }) => target !== foot && target !== vhProbe),
+    ),
+  );
   scenes.forEach((s) => ro.observe(s));
-  on(document.fonts, "loadingdone", layout);
+  on(document.fonts, "loadingdone", () => queueLayout(true));
   ro.observe(vhProbe);
-  layout();
+  layout(true);
+  document.documentElement.dataset.motion = "running";
   function jump(id) {
+    keepEnd = false;
     const i = scenes.findIndex((s) => s.id === id);
     if (i >= 0) {
       const max = document.documentElement.scrollHeight - innerHeight;
       scrollTo({
         top: clamp(origins[i] - (i ? nav.offsetHeight : 0), 0, max),
-        behavior: reduced ? "instant" : "smooth",
+        behavior: "smooth",
       });
     }
   }
@@ -350,7 +404,7 @@ export function startPortfolioMotion() {
       h: 0,
     };
     function sample(e) {
-      if (reduced || e.pointerType === "touch") return;
+      if (e.pointerType === "touch") return;
       const r = c.getBoundingClientRect();
       const x = e.clientX - r.left,
         y = e.clientY - r.top;
@@ -365,7 +419,6 @@ export function startPortfolioMotion() {
       (e) => {
         if (
           e.pointerType === "touch" &&
-          !reduced &&
           !e.target.closest("a,button,input,textarea,select,.letter")
         ) {
           const r = c.getBoundingClientRect();
@@ -473,7 +526,7 @@ export function startPortfolioMotion() {
         w < 600
           ? Math.max(24, w * 0.085)
           : Math.min(79, Math.max(42, w * 0.058));
-    if (!reduced) {
+    {
       advance(s, w, h, now);
       const tail = [...s.trail, { ...s.head, t: now }];
       for (const p of tail) {
@@ -537,12 +590,36 @@ export function startPortfolioMotion() {
   let last = 0,
     wordTime = performance.now(),
     wordIndex = 0,
-    resetAt = 0;
+    resetAt = 0,
+    animationFrame = 0;
   const track = $(".roll-track");
+  track.style.transform = "translate3d(0,0,0)";
+  const positionWord = () => {
+    const row = track.firstElementChild.getBoundingClientRect().height;
+    track.style.transform = `translate3d(0,${-wordIndex * row}px,0)`;
+  };
+  function alignWords() {
+    const dpr = devicePixelRatio || 1;
+    const row =
+      Math.ceil(parseFloat(getComputedStyle(track).fontSize) * 1.1 * dpr) / dpr;
+    if (
+      track.parentElement.style.getPropertyValue("--roll-row-height") ===
+      row + "px"
+    )
+      return;
+    track.parentElement.style.setProperty("--roll-row-height", row + "px");
+    track.style.transition = "none";
+    positionWord();
+    void track.offsetHeight;
+    track.style.removeProperty("transition");
+  }
+  alignWords();
+  on(document.fonts, "loadingdone", alignWords);
+  on(window, "resize", alignWords);
   function frame(now) {
     if (now - last > 28 && !document.hidden) {
       fields.forEach((s) => {
-        if (visible(s.section)) paint(s, reduced ? 0 : now / 1000, now);
+        if (visible(s.section)) paint(s, now / 1000, now);
         else {
           s.trail = [];
           s.lastFrame = 0;
@@ -553,7 +630,7 @@ export function startPortfolioMotion() {
       });
       last = now;
     }
-    if (!reduced && visible(hero)) {
+    if (visible(hero)) {
       if (resetAt && now >= resetAt) {
         track.style.transition = "none";
         track.style.transform = "translateY(0)";
@@ -565,23 +642,21 @@ export function startPortfolioMotion() {
       if (now - wordTime > 2850 && !resetAt) {
         wordTime = now;
         wordIndex++;
-        track.style.transform = `translateY(-${wordIndex * 25}%)`;
+        positionWord();
         if (wordIndex === 3) resetAt = now + 650;
       }
     }
-    if (!reduced) requestAnimationFrame(frame);
+    if (!document.hidden) animationFrame = requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
-  if (reduced)
-    on(
-      window,
-      "scroll",
-      () =>
-        fields.forEach((s) => {
-          if (visible(s.section)) paint(s, 0, performance.now());
-        }),
-      { passive: true },
-    );
+  animationFrame = requestAnimationFrame(frame);
+  on(document, "visibilitychange", () => {
+    cancelAnimationFrame(animationFrame);
+    if (!document.hidden) {
+      wordTime = performance.now();
+      fields.forEach((s) => (s.lastFrame = 0));
+      animationFrame = requestAnimationFrame(frame);
+    }
+  });
   const letters = $$(".letter"),
     bodies = letters.map((el) => ({
       el,
@@ -591,8 +666,10 @@ export function startPortfolioMotion() {
       vx: 0,
       vy: 0,
       drag: null,
+      returnTo: null,
     }));
-  let physicsRAF = 0;
+  let physicsRAF = 0,
+    letterLayer = 0;
   const draw = (b) =>
     (b.el.style.transform = `translate(${b.x}px,${b.y}px) rotate(${b.r}deg)`);
   function physics() {
@@ -600,6 +677,28 @@ export function startPortfolioMotion() {
     bodies.forEach((b) => {
       if (b.drag) {
         running = true;
+        return;
+      }
+      if (b.returnTo) {
+        const rest = b.returnTo;
+        b.vx = (b.vx + (rest.x - b.x) * 0.12) * 0.76;
+        b.vy = (b.vy + (rest.y - b.y) * 0.12) * 0.76;
+        b.x = clamp(b.x + b.vx, b.bounds.left, b.bounds.right);
+        b.y = clamp(b.y + b.vy, -40, 45);
+        b.r += (rest.r - b.r) * 0.2;
+        if (
+          Math.hypot(rest.x - b.x, rest.y - b.y) +
+            Math.abs(b.vx) +
+            Math.abs(b.vy) <
+          0.15
+        ) {
+          b.x = rest.x;
+          b.y = rest.y;
+          b.r = rest.r;
+          b.vx = b.vy = 0;
+          b.returnTo = null;
+        } else running = true;
+        draw(b);
         return;
       }
       if (Math.abs(b.vx) + Math.abs(b.vy) < 0.15) return;
@@ -627,7 +726,7 @@ export function startPortfolioMotion() {
   bodies.forEach((b) => {
     const el = b.el;
     on(el, "pointerdown", (e) => {
-      if (reduced || e.button > 0) return;
+      if (e.button > 0 || b.drag) return;
       const rect = el.getBoundingClientRect(),
         limit = Math.min(75, innerWidth * 0.14);
       b.bounds = {
@@ -642,13 +741,19 @@ export function startPortfolioMotion() {
         oy: b.y,
         lx: b.x,
         ly: b.y,
+        moved: false,
+        rest: b.returnTo || { x: b.x, y: b.y, r: b.r },
       };
+      b.returnTo = null;
       b.vx = b.vy = 0;
+      el.style.zIndex = String(++letterLayer);
       el.setPointerCapture(e.pointerId);
       el.style.transition = "none";
     });
     on(el, "pointermove", (e) => {
-      if (!b.drag) return;
+      if (!b.drag || e.pointerId !== b.drag.pointerId) return;
+      if (Math.hypot(e.clientX - b.drag.x, e.clientY - b.drag.y) > 6)
+        b.drag.moved = true;
       b.x = clamp(
         b.drag.ox + e.clientX - b.drag.x,
         b.bounds.left,
@@ -662,13 +767,20 @@ export function startPortfolioMotion() {
       b.r = b.x * 0.2;
       draw(b);
     });
-    function release() {
-      if (!b.drag) return;
+    function release(e) {
+      if (!b.drag || e.pointerId !== b.drag.pointerId) return;
       const pointerId = b.drag.pointerId;
+      const tapped = e.type === "pointerup" && !b.drag.moved;
+      const rest = b.drag.rest;
       b.drag = null;
       if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
       b.vx *= 0.25;
       b.vy *= 0.25;
+      if (tapped) {
+        b.vx = 0;
+        b.vy = -11;
+        b.returnTo = rest;
+      }
       startPhysics();
     }
     on(el, "pointerup", release);
@@ -683,16 +795,17 @@ export function startPortfolioMotion() {
         b.el.releasePointerCapture(b.drag.pointerId);
       b.x = b.y = b.r = b.vx = b.vy = 0;
       b.drag = null;
-      b.el.style.transition = reduced
-        ? "none"
-        : "transform .65s cubic-bezier(.2,1.3,.4,1)";
+      b.returnTo = null;
+      b.el.style.removeProperty("z-index");
+      b.el.style.transition = "transform .65s cubic-bezier(.2,1.3,.4,1)";
       draw(b);
     });
   }
   on($(".reset"), "click", resetWordmark);
   const footerObserver = new IntersectionObserver(
     (entries) => {
-      if (entries.some((e) => !e.isIntersecting)) resetWordmark();
+      if (entries.some((e) => !e.isIntersecting) && !visible(foot))
+        resetWordmark();
     },
     { threshold: 0 },
   );
@@ -700,7 +813,6 @@ export function startPortfolioMotion() {
   $$(".pill").forEach((a) => {
     on(a, "pointermove", (e) => {
       if (
-        reduced ||
         e.pointerType === "touch" ||
         !matchMedia("(hover: hover) and (pointer: fine)").matches
       )
@@ -716,6 +828,7 @@ export function startPortfolioMotion() {
     ro.disconnect();
     footerObserver.disconnect();
     vhProbe.remove();
-    document.body.classList.remove("menu-open");
+    track.style.removeProperty("transform");
+    document.documentElement.dataset.motion = "stopped";
   };
 }

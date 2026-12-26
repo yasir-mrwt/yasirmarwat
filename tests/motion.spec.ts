@@ -65,9 +65,6 @@ test("scroll surfaces, footer reset and reduced motion preserve content", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   await expect(page.locator(".loader")).toBeHidden();
-  await expect(page.locator(".scene").first()).toHaveCSS(
-    "position",
-    "relative",
-  );
+  await expect(page.locator(".scene").first()).toHaveCSS("position", "sticky");
   await expect(page.locator(".statement")).toContainText("A great interface");
 });

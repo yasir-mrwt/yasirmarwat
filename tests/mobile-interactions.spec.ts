@@ -99,7 +99,9 @@ test("letter touch drag blocks scroll locally and releases scrolling", async ({
       .poll(() => page.evaluate(() => scrollY))
       .toBeLessThan(start - 20);
   } else {
-    await page.touchscreen.tap(x, y);
+    const current = (await letter.boundingBox())!;
+    const x = current.x + current.width / 2,
+      y = current.y + current.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 16, y + 35);
